@@ -1,0 +1,8 @@
+[build]
+  command = "npm run check:viewer"
+  publish = "viewer-dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Headers are generated into viewer-dist/_headers. Publish this directory only.

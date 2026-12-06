@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.app.json",
+  "include": ["viewer/src", "web/src/phoneSnapshot.ts", "web/src/moneyIn.ts"],
+  "exclude": ["viewer/src/**/*.test.ts"]
+}

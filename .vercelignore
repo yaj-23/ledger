@@ -1,0 +1,35 @@
+# Upload only viewer build inputs. Financial files, local tools, the Go backend
+# and native signing configuration are excluded even before the remote build.
+/*
+!package.json
+!package-lock.json
+!vercel.json
+!tsconfig.app.json
+!tsconfig.viewer.json
+!vite.viewer.config.ts
+!postcss.config.js
+!tailwind.config.js
+!deployment
+/deployment/*
+!/deployment/viewer-security.mjs
+!scripts
+/scripts/*
+!/scripts/check-viewer-build.mjs
+!/scripts/check-viewer-build.test.mjs
+!viewer
+/viewer/*
+!/viewer/index.html
+!/viewer/src
+!/viewer/public
+/viewer/public/*
+!/viewer/public/manifest.webmanifest
+!/viewer/tests
+/viewer/tests/*
+!/viewer/tests/synthetic-encrypted.json
+!/viewer/tests/demo-encrypted.json
+!web
+/web/*
+!/web/src
+/web/src/*
+!/web/src/phoneSnapshot.ts
+!/web/src/moneyIn.ts
