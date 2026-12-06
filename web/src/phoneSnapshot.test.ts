@@ -4,10 +4,10 @@ import { encryptPhoneSnapshot,makePhoneSnapshot } from './phoneSnapshot'
 describe('phone snapshots',()=>{
  it('allowlists fields and encrypts the data using an authenticated key',async()=>{
   const t={date:'2026-01-01',name:'Private merchant',merchant:'',amount:10,category:'Food',pending:false,excluded:false,matched:false,isSpending:true,currency:'CAD',bank:'Bank',account:'Checking',accountMask:'1234',accessToken:'must-not-be-exported',accountId:'internal-id'}
-  const snapshot=makePhoneSnapshot([t],'EXAMPLE P PERSON')
-  expect(snapshot.version).toBe(2)
-  expect(snapshot.ownTransferSender).toBe('EXAMPLE P PERSON')
-  expect(Object.keys(snapshot).sort()).toEqual(['version','createdAt','transactions','ownTransferSender'].sort())
+  const snapshot=makePhoneSnapshot([t],[{accountKey:'internal-id',currency:'CAD',amounts:[1200],senders:['EXAMPLE P PERSON']}])
+  expect(snapshot.version).toBe(3)
+  expect(snapshot.eTransferExclusions).toEqual([{accountKey:snapshot.transactions[0].accountKey,currency:'CAD',amounts:[1200],senders:['EXAMPLE P PERSON']}])
+  expect(Object.keys(snapshot).sort()).toEqual(['version','createdAt','transactions','eTransferExclusions'].sort())
   expect(Object.keys(snapshot.transactions[0]).sort()).toEqual(['date','name','merchant','amount','category','pending','excluded','matched','isSpending','currency','bank','account','accountKey'].sort())
   expect(JSON.stringify(snapshot)).not.toContain('must-not-be-exported')
   expect(JSON.stringify(snapshot)).not.toContain('internal-id')
@@ -31,5 +31,11 @@ describe('phone snapshots',()=>{
   expect(keys[0]).not.toBe(makePhoneSnapshot(source).transactions[0].accountKey)
   expect(JSON.stringify(snapshot)).not.toContain('private-id-')
   expect(JSON.stringify(snapshot)).not.toContain('4321')
+ })
+ it('maps rules to fresh aliases without merging identically named accounts',()=>{
+  const t={date:'2026-01-01',name:'INTERAC e-Transfer received',merchant:'',amount:-1200,category:'Transfers',pending:false,excluded:false,matched:false,isSpending:false,currency:'CAD',bank:'Bank',account:'Chequing'}
+  const data=makePhoneSnapshot([{...t,accountId:'one'},{...t,accountId:'two'}],[{accountKey:'one',currency:'CAD',amounts:[1200],senders:[]},{accountKey:'not-exported',currency:'CAD',amounts:[3000],senders:[]}])
+  expect(data.eTransferExclusions).toEqual([{accountKey:data.transactions[0].accountKey,currency:'CAD',amounts:[1200],senders:[]}])
+  expect(data.eTransferExclusions[0].accountKey).not.toBe(data.transactions[1].accountKey)
  })
 })

@@ -42,7 +42,7 @@ struct ContentView: View {
         return grouped.map { CategoryTotal(name: $0.key, amount: $0.value.reduce(0) { $0 + $1.amount }, count: $0.value.count) }.sorted { $0.amount > $1.amount }
     }
     private var spending: Double { categories.reduce(0) { $0 + $1.amount } }
-    private var incoming: [PhoneTransaction] { scoped.filter { PhoneFilters.isIncomingETransfer($0, sender: ownTransferSender) }.sorted { $0.date > $1.date } }
+    private var incoming: [PhoneTransaction] { scoped.filter { PhoneFilters.isIncomingETransfer($0, sender: snapshot?.version == 3 ? "" : ownTransferSender, rules: snapshot?.eTransferExclusions ?? []) }.sorted { $0.date > $1.date } }
     private func accountLabel(_ t: PhoneTransaction) -> String {
         let name = "\(t.bank) · \(t.account)"
         guard let key = t.accountKey else { return name + (t.accountMask.isEmpty ? "" : " · ••••\(t.accountMask)") }
@@ -83,7 +83,7 @@ struct ContentView: View {
                                 Text("\(scoped.filter(\.isSpending).count) posted transactions · \(bank)").font(.caption).foregroundStyle(.secondary)
                             }.frame(maxWidth: .infinity, alignment: .leading).ledgerCard()
                             VStack(alignment: .leading, spacing: 8) { Text("POSSIBLE E-TRANSFERS · MONEY IN").font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary); Text(money(incoming.reduce(0) { $0 - $1.amount }, currency)).font(.system(size: 30, weight: .bold, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1); Text("\(incoming.count) posted transactions · not automatically subtracted from spending").font(.caption).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).ledgerCard()
-                            if ownTransferSender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("Own e-transfer sender is not set on this phone. Set it in Settings to exclude your transfers.").font(.caption).foregroundStyle(.orange) }
+                            if snapshot?.version != 3 && ownTransferSender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("Own e-transfer sender is not set on this phone. Set it in Settings to exclude your transfers.").font(.caption).foregroundStyle(.orange) }
                             HStack(alignment: .firstTextBaseline) { Text("Spending breakdown").font(.title3.bold()); Spacer(); Text(currency).font(.caption).foregroundStyle(.secondary) }
                             if categories.isEmpty { Text("No posted spending in this selection.").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).ledgerCard() }
                             else {
@@ -101,9 +101,9 @@ struct ContentView: View {
             }.tabItem { Label("Overview", systemImage: "chart.pie") }
             NavigationStack {
                 VStack(spacing: 12) {
-                    if snapshot != nil { filters.padding(.horizontal); HStack { Menu { Picker("Receiving account", selection: $incomingAccount) { Text("All accounts").tag("All accounts"); ForEach(incomingAccounts, id: \.self) { Text($0).tag($0) } } } label: { Label(incomingAccount, systemImage: "tray.and.arrow.down").lineLimit(1) }; Spacer() }.font(.subheadline).padding(.horizontal); VStack(alignment: .leading, spacing: 5) { Text("POSSIBLE E-TRANSFERS RECEIVED").font(.caption.weight(.semibold)).foregroundStyle(.secondary); Text(money(displayedIncoming.reduce(0) { $0 - $1.amount }, currency)).font(.title.bold()); Text("\(displayedIncoming.count) posted transactions · \(period)").font(.caption).foregroundStyle(.secondary); if ownTransferSender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("Own sender not set; configure it in Settings.").font(.caption).foregroundStyle(.orange) } }.frame(maxWidth: .infinity, alignment: .leading).ledgerCard().padding(.horizontal) }
+                    if snapshot != nil { filters.padding(.horizontal); HStack { Menu { Picker("Receiving account", selection: $incomingAccount) { Text("All accounts").tag("All accounts"); ForEach(incomingAccounts, id: \.self) { Text($0).tag($0) } } } label: { Label(incomingAccount, systemImage: "tray.and.arrow.down").lineLimit(1) }; Spacer() }.font(.subheadline).padding(.horizontal); VStack(alignment: .leading, spacing: 5) { Text("POSSIBLE E-TRANSFERS RECEIVED").font(.caption.weight(.semibold)).foregroundStyle(.secondary); Text(money(displayedIncoming.reduce(0) { $0 - $1.amount }, currency)).font(.title.bold()); Text("\(displayedIncoming.count) posted transactions · \(period)").font(.caption).foregroundStyle(.secondary); if snapshot?.version != 3 && ownTransferSender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("Own sender not set; configure it in Settings.").font(.caption).foregroundStyle(.orange) } }.frame(maxWidth: .infinity, alignment: .leading).ledgerCard().padding(.horizontal) }
                     if displayedIncoming.isEmpty { Spacer(); Text(snapshot == nil ? "Import a snapshot to see e-transfers." : "No incoming e-transfers for these filters.").foregroundStyle(.secondary); Spacer() }
-                    else { List { Section { ForEach(displayedIncoming) { TransactionRow(t: $0) } } header: { Text("Incoming e-transfers") } footer: { Text("Identified from descriptions and may be missed or misidentified. Own-sender transfers and amounts of exactly 1,200 or 3,000 are excluded. Not necessarily income; not subtracted from spending.") } }.listStyle(.insetGrouped) }
+                    else { List { Section { ForEach(displayedIncoming) { TransactionRow(t: $0) } } header: { Text("Incoming e-transfers") } footer: { Text("Identified from descriptions and may be missed or misidentified. Only exclusions saved for the receiving account and currency apply. Not necessarily income; not subtracted from spending.") } }.listStyle(.insetGrouped) }
                 }.background(Color(uiColor: .systemGroupedBackground)).searchable(text: $transferQuery, prompt: "Search e-transfers").onChange(of: bank) { _ in incomingAccount = "All accounts" }.onChange(of: currency) { _ in incomingAccount = "All accounts" }.onChange(of: period) { _ in incomingAccount = "All accounts" }.navigationTitle("E-Transfers")
             }.tabItem { Label("E-Transfers", systemImage: "arrow.down.circle") }
             NavigationStack {
@@ -124,7 +124,21 @@ struct ContentView: View {
             NavigationStack {
                 Form {
                     Section("Private offline copy") { Label("Your data stays on this device", systemImage: "lock.shield"); Text("The Mac connects to Plaid. This app does not connect to banks or update itself. Import a fresh encrypted snapshot when needed.").font(.footnote); Text("Snapshots contain sensitive financial data. Use a strong passphrase, transfer privately, and remove temporary copies when no longer needed.").font(.footnote) }
-                    Section("Own e-transfer sender") { TextField("Exact sender name after From:", text: $ownTransferSender).textInputAutocapitalization(.words).autocorrectionDisabled(); Text("Matching incoming e-transfers are excluded. A new snapshot can carry this setting from the Mac; older snapshots leave it unchanged.").font(.footnote) }
+                    if let s = snapshot, s.version == 3 {
+                        Section("E-transfer exclusions by account") {
+                            ForEach(Array((s.eTransferExclusions ?? []).enumerated()), id: \.offset) { entry in
+                                let rule = entry.element
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(s.transactions.first(where: { $0.accountKey == rule.accountKey }).map(accountLabel) ?? "Account").font(.headline)
+                                    Text("Amounts: " + (rule.amounts.isEmpty ? "None" : rule.amounts.map { money($0, rule.currency) }.joined(separator: ", "))).font(.caption)
+                                    Text("Senders: " + (rule.senders.isEmpty ? "None" : rule.senders.joined(separator: "; "))).font(.caption)
+                                }
+                            }
+                            Text("Edit account exclusions on your Mac and import a fresh snapshot. New accounts have no exclusions.").font(.footnote)
+                        }
+                    } else {
+                        Section("Legacy own e-transfer sender") { TextField("Exact sender name after From:", text: $ownTransferSender).textInputAutocapitalization(.words).autocorrectionDisabled(); Text("Import a fresh snapshot for account-specific exclusions.").font(.footnote) }
+                    }
                     Section("Import") { SecureField("Snapshot passphrase", text: $passphrase).textInputAutocapitalization(.never).autocorrectionDisabled(); Button("Choose encrypted snapshot") { importing = true }.disabled(passphrase.isEmpty); if !message.isEmpty { Text(message).font(.footnote) } }
                     Section("Diagnostics") { Button("Run synthetic snapshot test") { do { let fixture = #"{"format":"ledger-phone-snapshot","version":1,"kdf":"PBKDF2-SHA256","iterations":310000,"cipher":"AES-256-GCM","salt":"AQEBAQEBAQEBAQEBAQEBAQ==","nonce":"AgICAgICAgICAgIC","ciphertext":"lT0rJVJh5hjj7YQw/bgKzidsg08mV03sXvu1XtGtf6vy8BlwumuVSSj4Y/bnaAEZfhUVEco/Wj6sVju2qYBz23270eEba2NcP+LlbVPA4rDQtj75mgu7yF5ELj7naZUvivYwmoqUpUZhSQnXi4Y4efS5IuvmJEDwGLx/FB/bAfo75PBx8KdcJs/zMqQzTCI4tiJ2sfR6LnTUax6hzvA7Tk1tQi9D4gkgjCN58g=="}"#; _ = try SnapshotReader.decrypt(Data(fixture.utf8), passphrase: "test passphrase"); message = "Synthetic decryption test passed." } catch { message = "Synthetic decryption test failed: \(error.localizedDescription)" } }; Text("Uses built-in test data only; no financial data is accessed.").font(.footnote) }
                 }.navigationTitle("Settings")

@@ -24,7 +24,9 @@ const transactions=[
  {...purchase('2026-12-05','Demo Grocer',23,'Groceries'),pending:true,isSpending:false},
  {...purchase('2026-12-05','Demo card repayment',200,'Transfers'),isSpending:false},
 ]
-const snapshot=makePhoneSnapshot(transactions,'Alex Example')
+const snapshot=makePhoneSnapshot(transactions,[
+ {accountKey:'fictional-chequing',currency:'CAD',amounts:[1200,3000],senders:['Alex Example']},
+])
 snapshot.createdAt='2026-12-06T00:00:00.000Z'
 const passphrase='ledger demo only - not a real secret'
 const encrypted=await encryptPhoneSnapshot(snapshot,passphrase)

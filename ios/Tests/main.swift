@@ -15,7 +15,7 @@ precondition(PhoneFilters.isIncomingETransfer(transfer, sender: "") == true)
 precondition(PhoneFilters.isIncomingETransfer(transfer, sender: "Example P Person") == false)
 let large = sample.replacingOccurrences(of: "\"amount\":-50", with: "\"amount\":-1200")
 let largeTransfer = try JSONDecoder().decode(PhoneTransaction.self, from: Data(large.utf8))
-precondition(!PhoneFilters.isIncomingETransfer(largeTransfer, sender: ""))
+precondition(PhoneFilters.isIncomingETransfer(largeTransfer, sender: ""))
 let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd HH:mm"; formatter.timeZone = TimeZone(secondsFromGMT: 0)
 var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
 let now = formatter.date(from: "2026-12-04 12:00")!
@@ -31,3 +31,13 @@ precondition(minimal.version == 2 && minimal.budgets == nil && minimal.dashboard
 precondition(minimal.transactions[0].accountKey == "fictional-account-alias" && minimal.transactions[0].accountMask.isEmpty)
 precondition(!PhoneFilters.isIncomingETransfer(minimal.transactions[0], sender: minimal.ownTransferSender ?? ""))
 print("Minimized snapshot and sender compatibility checks passed")
+
+let accountRule = TransferExclusion(accountKey: "fictional-account-alias", currency: "CAD", amounts: [1200], senders: ["EXAMPLE P PERSON"])
+let accountTransfer = minimal.transactions[0]
+precondition(!PhoneFilters.isIncomingETransfer(accountTransfer, rules: [accountRule]))
+precondition(PhoneFilters.isIncomingETransfer(accountTransfer, rules: [TransferExclusion(accountKey: "other-account", currency: "CAD", amounts: [50], senders: ["EXAMPLE P PERSON"])]))
+precondition(PhoneFilters.isIncomingETransfer(accountTransfer, rules: [TransferExclusion(accountKey: "fictional-account-alias", currency: "USD", amounts: [50], senders: ["EXAMPLE P PERSON"])]))
+let amountTransfer = try JSONDecoder().decode(PhoneTransaction.self, from: Data(minimalTransaction.replacingOccurrences(of: "\"amount\":-50", with: "\"amount\":-1200").utf8))
+precondition(!PhoneFilters.isIncomingETransfer(amountTransfer, rules: [accountRule]))
+precondition(PhoneFilters.isIncomingETransfer(amountTransfer))
+print("Account-specific sender, amount and currency checks passed")

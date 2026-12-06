@@ -5,7 +5,7 @@ API, Plaid connection or financial database on its hosting server. Importing a
 file reads it into the browser. Only the encrypted snapshot is persisted by the
 viewer; the passphrase and decrypted records are not written to browser storage.
 Importing data does not make it anonymous: transaction descriptions, account
-display names and sender exclusions remain sensitive.
+display names and account-specific sender/amount exclusions remain sensitive.
 
 ## Implemented protections
 

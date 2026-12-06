@@ -35,7 +35,7 @@ if(staged.has('README.md')){
  const readme=git('show',':README.md').toString()
  for(const match of readme.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)){
   const target=match[1]
-  if(!/^(?:https?:|#)/.test(target)&&!staged.has(target))problems.push(`README link not staged: ${target}`)
+  if(!/^(?:https?:|#)/.test(target)&&!staged.has(target.split('#')[0]))problems.push(`README link not staged: ${target}`)
  }
 }
 if(!files.length)problems.push('No files staged')
